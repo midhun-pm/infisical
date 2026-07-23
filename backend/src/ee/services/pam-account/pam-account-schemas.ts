@@ -49,6 +49,15 @@ const delimitedStringList = z.preprocess(
   z.array(z.string().trim().min(1).max(255).regex(hostPattern, "Must be a valid hostname or IP address")).min(1)
 );
 
+// Same as delimitedStringList but tolerates an empty list (used for optional egress allow-lists)
+const optionalDelimitedStringList = z.preprocess(
+  normalizeDelimitedStringList,
+  z
+    .array(z.string().trim().min(1).max(255).regex(hostPattern, "Must be a valid hostname or IP address"))
+    .max(100)
+    .optional()
+);
+
 // Source of truth for account types: per-type schemas + sparse UI hints
 export const ACCOUNT_TYPE_CONFIGS = {
   [PamAccountType.Postgres]: {
@@ -588,6 +597,52 @@ export const ACCOUNT_TYPE_CONFIGS = {
         tooltip: "A client secret for the service principal. Stored encrypted and never returned in read responses."
       }
     }
+  },
+
+  [PamAccountType.WebApplication]: {
+    name: "Web Application",
+    icon: "Web.png",
+    connectionDetails: z.object({
+      baseUrl: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2048)
+        .url("Must be a valid URL")
+        .refine((val) => /^https?:\/\//i.test(val), {
+          message: "URL must start with http:// or https://"
+        }),
+      verifyTls: z.boolean(),
+      caCertificate: optionalTrimmedString,
+      allowedHosts: optionalDelimitedStringList
+    }),
+    // Only unauthenticated web applications are supported, so no credentials are brokered.
+    credentials: z.object({}),
+    sanitizedCredentials: z.object({}),
+    ui: {
+      baseUrl: {
+        label: "Base URL",
+        tooltip:
+          "The internal web application's URL, including scheme (e.g. https://wiki.internal.corp). The isolated browser loads this page through the gateway."
+      },
+      verifyTls: {
+        label: "Verify TLS",
+        defaultValue: true,
+        tooltip: "Validate the target's TLS certificate. Only applies to https:// URLs."
+      },
+      caCertificate: {
+        label: "CA Certificate",
+        widget: PamFieldWidget.Textarea,
+        showWhen: { field: "verifyTls", equals: true },
+        tooltip: "Optional PEM-encoded CA certificate used to verify the target's TLS certificate."
+      },
+      allowedHosts: {
+        label: "Allowed Hosts",
+        widget: PamFieldWidget.Textarea,
+        tooltip:
+          "Optional allow-list of hostnames the isolated browser may reach (one per line or comma-separated). Defaults to the base URL's host."
+      }
+    }
   }
 } as const satisfies Partial<
   Record<
@@ -697,6 +752,12 @@ export const extractGatewayTarget = async (
         host: (validated as { hosts: string[]; rdpPort: number }).hosts[0],
         port: (validated as { hosts: string[]; rdpPort: number }).rdpPort
       };
+    case PamAccountType.WebApplication: {
+      const { baseUrl } = validated as { baseUrl: string };
+      const parsed = new URL(baseUrl);
+      const defaultPort = parsed.protocol === "https:" ? 443 : 80;
+      return { host: parsed.hostname, port: parsed.port ? parseInt(parsed.port, 10) : defaultPort };
+    }
     case PamAccountType.GcpServiceAccount:
       return { host: "googleapis.com", port: 443 };
     case PamAccountType.AwsIam:
@@ -780,7 +841,9 @@ export enum PamAccountAccessibilityIssue {
 }
 
 export const accountTypeRequiresRecording = (accountType: PamAccountType): boolean =>
-  accountType === PamAccountType.Windows || accountType === PamAccountType.WindowsAd;
+  accountType === PamAccountType.Windows ||
+  accountType === PamAccountType.WindowsAd ||
+  accountType === PamAccountType.WebApplication;
 
 export const accountTypeRequiresGateway = (accountType: PamAccountType): boolean => {
   const config = ACCOUNT_TYPE_CONFIGS[accountType as TSupportedAccountType] as
