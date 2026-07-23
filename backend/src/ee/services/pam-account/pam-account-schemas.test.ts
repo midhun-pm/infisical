@@ -8,7 +8,8 @@ import {
   isCredentialConfigured,
   PamAccountAccessibilityIssue,
   PamAccountTypeMetadataSchema,
-  PamFieldDescriptorSchema
+  PamFieldDescriptorSchema,
+  validateConnectionDetails
 } from "./pam-account-schemas";
 
 // These assertions exercise the Zod-introspection path (buildPamAccountTypeMetadata reads schema internals to derive field descriptors)
@@ -166,6 +167,63 @@ describe("buildPamAccountTypeMetadata", () => {
       secret: true,
       showWhen: { field: "authMethod", equals: "public-key" }
     });
+  });
+
+  test("derives Web Application connection fields and exposes no credential fields", () => {
+    const web = byType.get(PamAccountType.WebApplication);
+    expect(web).toBeDefined();
+    expect(web?.name).toBe("Web Application");
+
+    expect(web?.connectionFields.map((f) => f.key)).toEqual(["baseUrl", "verifyTls", "caCertificate", "allowedHosts"]);
+    expect(fieldByKey(web!.connectionFields, "baseUrl")).toMatchObject({ widget: "text", required: true });
+    expect(fieldByKey(web!.connectionFields, "verifyTls")).toMatchObject({ widget: "boolean", defaultValue: true });
+    expect(fieldByKey(web!.connectionFields, "caCertificate")).toMatchObject({
+      widget: "textarea",
+      required: false,
+      showWhen: { field: "verifyTls", equals: true }
+    });
+    expect(fieldByKey(web!.connectionFields, "allowedHosts")).toMatchObject({ widget: "textarea", required: false });
+
+    // Unauthenticated: no credentials brokered, so web access support is gated purely on the handler set.
+    expect(web?.credentialFields).toEqual([]);
+    expect(web?.supportsWebAccess).toBe(false);
+  });
+});
+
+describe("Web Application account type", () => {
+  test("requires session recording (streams to a bucket like RDP)", () => {
+    expect(accountTypeRequiresRecording(PamAccountType.WebApplication)).toBe(true);
+  });
+
+  test("treats an empty credential set as configured", () => {
+    expect(isCredentialConfigured(PamAccountType.WebApplication, {})).toBe(true);
+  });
+
+  test("accepts http/https base URLs and rejects invalid or non-http schemes", () => {
+    expect(
+      validateConnectionDetails(PamAccountType.WebApplication, {
+        baseUrl: "http://wiki.internal.corp",
+        verifyTls: true
+      })
+    ).toMatchObject({ baseUrl: "http://wiki.internal.corp", verifyTls: true });
+
+    expect(
+      validateConnectionDetails(PamAccountType.WebApplication, {
+        baseUrl: "https://wiki.internal.corp:8443/path",
+        verifyTls: false,
+        allowedHosts: "wiki.internal.corp, api.internal.corp"
+      })
+    ).toMatchObject({ allowedHosts: ["wiki.internal.corp", "api.internal.corp"] });
+
+    expect(() =>
+      validateConnectionDetails(PamAccountType.WebApplication, { baseUrl: "not-a-url", verifyTls: true })
+    ).toThrow();
+    expect(() =>
+      validateConnectionDetails(PamAccountType.WebApplication, {
+        baseUrl: "ftp://wiki.internal.corp",
+        verifyTls: true
+      })
+    ).toThrow();
   });
 });
 
