@@ -37,5 +37,11 @@ export const SESSION_HANDLERS: Partial<Record<PamAccountType, TSessionHandlerEnt
   [PamAccountType.WindowsAd]: {
     gatewayAccountType: PamAccountType.Windows,
     handler: handleRdpSession
+  },
+  // Web Application accounts render inside an isolated browser desktop the user drives over
+  // RDP, so they reuse the RDP transport, gateway protocol and recording tap unchanged.
+  [PamAccountType.WebApplication]: {
+    gatewayAccountType: PamAccountType.Windows,
+    handler: handleRdpSession
   }
 };

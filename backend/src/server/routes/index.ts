@@ -1993,7 +1993,8 @@ export const registerRoutes = async (
     kmsService,
     userDAL,
     mfaSessionService,
-    orgDAL
+    orgDAL,
+    pamBrowserSandboxService
   });
 
   const gitHubAppService = gitHubAppServiceFactory({
