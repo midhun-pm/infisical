@@ -131,8 +131,11 @@ const PageContent = () => {
         }
         if (
           account.accountType === PamAccountType.Windows ||
-          account.accountType === PamAccountType.WindowsAd
+          account.accountType === PamAccountType.WindowsAd ||
+          account.accountType === PamAccountType.WebApplication
         ) {
+          // Web Application sessions render inside an isolated browser desktop the user drives
+          // over the same RDP transport as Windows sessions.
           return (
             <RdpLauncher
               account={account}
