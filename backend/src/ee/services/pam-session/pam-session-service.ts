@@ -56,6 +56,7 @@ import {
   resolveSelectedHost
 } from "../pam-account/pam-account-schemas";
 import { PamTemplateSettingsSchema } from "../pam-account-template/pam-account-template-schemas";
+import { TPamBrowserSandboxServiceFactory } from "../pam-browser-sandbox/pam-browser-sandbox-service";
 import { TPamFolderDALFactory } from "../pam-folder/pam-folder-dal";
 import { PamRecordingStorageBackend } from "../pam-session-recording/pam-recording-enums";
 import { decryptSessionKey, generateSessionRecordingSecrets } from "../pam-session-recording/pam-recording-secrets";
@@ -103,6 +104,7 @@ type TPamSessionServiceFactoryDep = {
     TPamAccessRequestServiceFactory,
     "checkGrant" | "getAccessStatusBatch" | "getFolderPolicyConfigured"
   >;
+  pamBrowserSandboxService: Pick<TPamBrowserSandboxServiceFactory, "getSandbox">;
 };
 
 export type TPamSessionServiceFactory = ReturnType<typeof pamSessionServiceFactory>;
@@ -121,7 +123,8 @@ export const pamSessionServiceFactory = ({
   pamSessionExpirationService,
   mfaSessionService,
   orgDAL,
-  pamAccessRequestService
+  pamAccessRequestService,
+  pamBrowserSandboxService
 }: TPamSessionServiceFactoryDep) => {
   const decrypt = async (projectId: string, blob: Buffer): Promise<Record<string, unknown>> => {
     const { decryptor } = await kmsService.createCipherPairWithDataKey({ type: KmsDataKey.SecretManager, projectId });
@@ -414,8 +417,29 @@ export const pamSessionServiceFactory = ({
       );
     }
 
+    // Web Application accounts are recorded exactly like RDP: the gateway connects to the
+    // isolated browser desktop (a per-session sandbox) over RDP and taps that stream. The
+    // target is therefore the sandbox's ephemeral RDP endpoint, not the web app itself
+    // (which the sandbox reaches on its own via the egress proxy). The sandbox is provisioned
+    // by the web-access service when the session's WebSocket connects.
+    let sessionCredentials: Record<string, unknown> = { ...normalizedConnectionDetails, ...credentials };
+    if (account.accountType === PamAccountType.WebApplication) {
+      const sandbox = pamBrowserSandboxService.getSandbox(sessionId);
+      if (!sandbox) {
+        throw new BadRequestError({
+          message: "Browser isolation sandbox is not ready for this session"
+        });
+      }
+      sessionCredentials = {
+        host: sandbox.rdp.host,
+        port: sandbox.rdp.port,
+        username: sandbox.rdpUsername,
+        password: sandbox.rdpPassword
+      };
+    }
+
     return {
-      credentials: { ...normalizedConnectionDetails, ...credentials },
+      credentials: sessionCredentials,
       recording,
       policyRules,
       projectId: session.projectId,
