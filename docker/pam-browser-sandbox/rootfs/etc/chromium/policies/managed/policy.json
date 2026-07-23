@@ -1,0 +1,34 @@
+{
+  "_comment": "Enterprise policy that hardens the kiosk browser in the isolation sandbox. Blocks any path that could exfiltrate data off the pixel stream or let the user escape the target app.",
+
+  "DownloadRestrictions": 3,
+  "PromptForDownloadLocation": false,
+  "AllowFileSelectionDialogs": false,
+  "PrintingEnabled": false,
+  "CloudPrintProxyEnabled": false,
+
+  "DeveloperToolsAvailability": 2,
+  "IncognitoModeAvailability": 2,
+
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+
+  "BrowserGuestModeEnabled": false,
+  "BrowserAddPersonEnabled": false,
+  "BackgroundModeEnabled": false,
+
+  "TranslateEnabled": false,
+  "MetricsReportingEnabled": false,
+  "SearchSuggestEnabled": false,
+  "SpellCheckServiceEnabled": false,
+
+  "DefaultNotificationsSetting": 2,
+  "DefaultGeolocationSetting": 2,
+  "DefaultPopupsSetting": 2,
+  "AudioCaptureAllowed": false,
+  "VideoCaptureAllowed": false,
+  "ScreenCaptureAllowed": false,
+  "ClipboardAllowedForUrls": [],
+  "URLBlocklist": ["file://*", "chrome://*", "devtools://*"]
+}
