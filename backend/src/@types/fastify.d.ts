@@ -41,6 +41,7 @@ import { TPamAccessRequestServiceFactory } from "@app/ee/services/pam-access-req
 import { TPamAccountServiceFactory } from "@app/ee/services/pam-account/pam-account-service";
 import { TPamAccountRotationServiceFactory } from "@app/ee/services/pam-account-rotation/pam-account-rotation-service";
 import { TPamAccountTemplateServiceFactory } from "@app/ee/services/pam-account-template/pam-account-template-service";
+import { TPamBrowserSandboxServiceFactory } from "@app/ee/services/pam-browser-sandbox/pam-browser-sandbox-service";
 import { TPamDiscoverySourceServiceFactory } from "@app/ee/services/pam-discovery/pam-discovery-source-service";
 import { TPamFolderServiceFactory } from "@app/ee/services/pam-folder/pam-folder-service";
 import { TPamMembershipServiceFactory } from "@app/ee/services/pam-membership/pam-membership-service";
@@ -450,6 +451,7 @@ declare module "fastify" {
       pamSessionChunk: TPamSessionChunkServiceFactory;
       pamAccessRequest: TPamAccessRequestServiceFactory;
       pamWebAccess: TPamWebAccessServiceFactory;
+      pamBrowserSandbox: TPamBrowserSandboxServiceFactory;
       mfaSession: TMfaSessionServiceFactory;
       membershipUser: TMembershipUserServiceFactory;
       membershipIdentity: TMembershipIdentityServiceFactory;
