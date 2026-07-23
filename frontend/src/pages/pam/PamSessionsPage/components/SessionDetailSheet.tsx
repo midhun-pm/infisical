@@ -429,9 +429,12 @@ export const SessionDetailSheet = ({ sessionId, isOpen, onOpenChange, onTerminat
       );
   }
 
+  // Web Application sessions are captured as RDP recordings of the isolated browser desktop,
+  // so they replay through the same RDP player.
   const isRdpSession =
     session.accountType === PamAccountType.Windows ||
-    session.accountType === PamAccountType.WindowsAd;
+    session.accountType === PamAccountType.WindowsAd ||
+    session.accountType === PamAccountType.WebApplication;
 
   const tabs = isRdpSession
     ? [
