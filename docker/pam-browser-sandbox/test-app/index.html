@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Internal Test App</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      .card {
+        max-width: 32rem;
+        padding: 2rem 2.5rem;
+        background: #1e293b;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+      h1 {
+        margin-top: 0;
+      }
+      form {
+        margin-top: 1.5rem;
+        display: flex;
+        gap: 0.5rem;
+      }
+      input,
+      button {
+        font-size: 1rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+        border: 1px solid #334155;
+      }
+      button {
+        background: #6366f1;
+        color: white;
+        cursor: pointer;
+      }
+      #echo {
+        margin-top: 1rem;
+        color: #a5b4fc;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Internal Test App</h1>
+      <p>
+        This page stands in for a private, unauthenticated internal web app. If you can see and
+        interact with it inside the isolated browser, the RBI pixel path is working end to end.
+      </p>
+      <form onsubmit="document.getElementById('echo').textContent = 'You typed: ' + document.getElementById('field').value; return false;">
+        <input id="field" placeholder="Type something and submit" />
+        <button type="submit">Submit</button>
+      </form>
+      <div id="echo"></div>
+    </div>
+  </body>
+</html>

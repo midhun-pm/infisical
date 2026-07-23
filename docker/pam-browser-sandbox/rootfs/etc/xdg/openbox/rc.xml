@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Minimal openbox config for the kiosk sandbox. All keybindings and mouse menus are
+  removed so the user cannot open a terminal, switch windows, or reach a desktop menu.
+  The only thing on screen is the chromium kiosk window.
+-->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <focus>
+    <focusNew>yes</focusNew>
+    <followMouse>no</followMouse>
+  </focus>
+
+  <placement>
+    <policy>Smart</policy>
+  </placement>
+
+  <theme>
+    <!-- No window decorations; the kiosk browser is full screen. -->
+    <keepBorder>no</keepBorder>
+    <animateIconify>no</animateIconify>
+  </theme>
+
+  <desktops>
+    <number>1</number>
+  </desktops>
+
+  <!-- No global keybindings: nothing can be launched or toggled from the keyboard. -->
+  <keyboard>
+  </keyboard>
+
+  <!-- No mouse context menus (empty bindings); clicks pass through to the browser only. -->
+  <mouse>
+    <context name="Desktop">
+    </context>
+    <context name="Root">
+    </context>
+  </mouse>
+
+  <applications>
+    <!-- Force every window to be undecorated and maximized/fullscreen. -->
+    <application class="*">
+      <decor>no</decor>
+      <maximized>true</maximized>
+      <fullscreen>yes</fullscreen>
+    </application>
+  </applications>
+</openbox_config>

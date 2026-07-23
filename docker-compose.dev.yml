@@ -418,6 +418,40 @@ services:
       - redis
     profiles: [saml]
 
+  # --- PAM browser isolation (Web Application account type) ------------------------------
+  # Enable with:  docker compose -f docker-compose.dev.yml --profile rbi up --build
+  # Then point the backend at the sandbox with:
+  #   PAM_BROWSER_SANDBOX_DRIVER=static
+  #   PAM_BROWSER_SANDBOX_STATIC_ENDPOINT=127.0.0.1:13389
+  #   PAM_BROWSER_SANDBOX_RDP_USERNAME=infisical
+  #   PAM_BROWSER_SANDBOX_RDP_PASSWORD=infisical-dev
+  # The endpoint is dialed by the gateway (which records the RDP stream), not the backend.
+  # In local dev the gateway runs on your host via `go run`, so use the published port on
+  # localhost rather than host.docker.internal.
+  internal-test-app:
+    # Stands in for a private internal web app the isolated browser will load.
+    container_name: infisical-dev-internal-test-app
+    image: nginx:alpine
+    volumes:
+      - ./docker/pam-browser-sandbox/test-app:/usr/share/nginx/html:ro
+    profiles: [rbi]
+
+  pam-browser-sandbox:
+    # A single, long-lived isolation sandbox for local dev (the "static" driver target).
+    # In production these are provisioned ephemerally, one per session.
+    container_name: infisical-dev-pam-browser-sandbox
+    build:
+      context: ./docker/pam-browser-sandbox
+    environment:
+      - TARGET_URL=http://internal-test-app
+      - RDP_USERNAME=infisical
+      - RDP_PASSWORD=infisical-dev
+    ports:
+      - "13389:3389"
+    depends_on:
+      - internal-test-app
+    profiles: [rbi]
+
 volumes:
   postgres-data:
     driver: local
