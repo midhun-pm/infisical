@@ -115,6 +115,8 @@ import { pamAccountRotationQueueServiceFactory } from "@app/ee/services/pam-acco
 import { pamAccountRotationServiceFactory } from "@app/ee/services/pam-account-rotation/pam-account-rotation-service";
 import { pamAccountTemplateDALFactory } from "@app/ee/services/pam-account-template/pam-account-template-dal";
 import { pamAccountTemplateServiceFactory } from "@app/ee/services/pam-account-template/pam-account-template-service";
+import { createBrowserSandboxDriver } from "@app/ee/services/pam-browser-sandbox/pam-browser-sandbox-driver";
+import { pamBrowserSandboxServiceFactory } from "@app/ee/services/pam-browser-sandbox/pam-browser-sandbox-service";
 import { pamDiscoveredAccountDALFactory } from "@app/ee/services/pam-discovery/pam-discovered-account-dal";
 import { pamDiscoverySourceDALFactory } from "@app/ee/services/pam-discovery/pam-discovery-source-dal";
 import { pamDiscoverySourceRunDALFactory } from "@app/ee/services/pam-discovery/pam-discovery-source-run-dal";
@@ -1987,6 +1989,10 @@ export const registerRoutes = async (
     userDAL,
     mfaSessionService,
     orgDAL
+  });
+
+  const pamBrowserSandboxService = pamBrowserSandboxServiceFactory({
+    driver: createBrowserSandboxDriver()
   });
 
   const gitHubAppService = gitHubAppServiceFactory({
@@ -3944,6 +3950,7 @@ export const registerRoutes = async (
     pamSessionChunk: pamSessionChunkService,
     pamAccessRequest: pamAccessRequestService,
     pamWebAccess: pamWebAccessService,
+    pamBrowserSandbox: pamBrowserSandboxService,
     certManagerInstance: certManagerInstanceService,
     certManagerExport: certManagerExportService,
     certificateAuthorityCrl: certificateAuthorityCrlService,

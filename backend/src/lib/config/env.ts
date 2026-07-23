@@ -403,6 +403,19 @@ const envSchema = z
     // PAM AWS credentials (for AWS IAM PAM resource type)
     PAM_AWS_ACCESS_KEY_ID: zpStr(z.string().optional()),
     PAM_AWS_SECRET_ACCESS_KEY: zpStr(z.string().optional()),
+
+    // PAM browser isolation (Web Application account type) sandbox orchestration
+    PAM_BROWSER_SANDBOX_DRIVER: z.enum(["static", "kubernetes"]).default("static"),
+    // host:port of the RDP endpoint exposed by the dev/static browser sandbox
+    PAM_BROWSER_SANDBOX_STATIC_ENDPOINT: zpStr(z.string().optional()),
+    PAM_BROWSER_SANDBOX_RDP_USERNAME: zpStr(z.string().default("infisical")),
+    PAM_BROWSER_SANDBOX_RDP_PASSWORD: zpStr(z.string().optional()),
+    // Hard cap on how long a browser sandbox may live regardless of the session's requested TTL
+    PAM_BROWSER_SANDBOX_MAX_TTL_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(4 * 60 * 60 * 1000),
     /* ----------------------------------------------------------------------------- */
 
     /* App Connections ----------------------------------------------------------------------------- */
