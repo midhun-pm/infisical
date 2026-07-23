@@ -33,6 +33,7 @@ import {
   PamAccountAccessibilityIssue,
   resolveSelectedHost
 } from "../pam-account/pam-account-schemas";
+import { TPamBrowserSandboxServiceFactory } from "../pam-browser-sandbox/pam-browser-sandbox-service";
 import { TPamSessionDALFactory } from "../pam-session/pam-session-dal";
 import { SESSION_HANDLERS } from "./pam-session-handlers";
 import {
@@ -69,6 +70,7 @@ type TPamWebAccessServiceFactoryDep = {
     "createMfaSession" | "getMfaSession" | "deleteMfaSession" | "sendMfaCode"
   >;
   orgDAL: Pick<TOrgDALFactory, "findOrgById">;
+  pamBrowserSandboxService: Pick<TPamBrowserSandboxServiceFactory, "provisionForSession" | "teardownForSession">;
 };
 
 export type TPamWebAccessServiceFactory = ReturnType<typeof pamWebAccessServiceFactory>;
@@ -104,7 +106,8 @@ export const pamWebAccessServiceFactory = ({
   kmsService,
   userDAL,
   mfaSessionService,
-  orgDAL
+  orgDAL,
+  pamBrowserSandboxService
 }: TPamWebAccessServiceFactoryDep) => {
   const decrypt = async (projectId: string, blob: Buffer): Promise<Record<string, unknown>> => {
     const { decryptor } = await kmsService.createCipherPairWithDataKey({ type: KmsDataKey.SecretManager, projectId });
@@ -301,6 +304,9 @@ export const pamWebAccessServiceFactory = ({
     };
 
     let session: { id: string; accountId?: string | null } | null = null;
+    // Set once an isolation sandbox has been provisioned for this session so cleanup can
+    // tear it down; null for non-WebApplication accounts.
+    let sandboxSessionId: string | null = null;
     let cleanedUp = false;
     let handlerResult: TSessionHandlerResult | null = null;
     let relayServer: { port: number; cleanup: () => Promise<void> } | null = null;
@@ -344,6 +350,18 @@ export const pamWebAccessServiceFactory = ({
           logger.debug(err, "Error closing relay server");
         } finally {
           relayServer = null;
+        }
+      }
+
+      if (sandboxSessionId) {
+        const toTeardown = sandboxSessionId;
+        sandboxSessionId = null;
+        // Best-effort: teardown is idempotent and also has a hard TTL fallback in the
+        // orchestrator, so a failure here can't leak a sandbox indefinitely.
+        try {
+          await pamBrowserSandboxService.teardownForSession(toTeardown);
+        } catch (err) {
+          logger.error(err, `Failed to tear down browser sandbox [sessionId=${toTeardown}]`);
         }
       }
 
@@ -467,6 +485,11 @@ export const pamWebAccessServiceFactory = ({
       const rawConnectionDetails = await decrypt(projectId, account.encryptedConnectionDetails);
       const gatewayTarget = await extractGatewayTarget(account.accountType as PamAccountType, rawConnectionDetails);
       const targetHost = selectedHost || gatewayTarget.host;
+      // The gateway target for most accounts is the resource itself. Web Application accounts
+      // instead point the gateway at a per-session isolated browser sandbox (set below), while
+      // the session record keeps the web app's host for display.
+      let gatewayHost = targetHost;
+      let gatewayPort = gatewayTarget.port;
       const credentials = await decrypt(projectId, account.encryptedCredentials);
 
       const user = await userDAL.findById(userId);
@@ -492,12 +515,41 @@ export const pamWebAccessServiceFactory = ({
         selectedHost: targetHost
       });
 
+      // Web Application sessions run the page inside an isolated browser desktop we provision
+      // per session. The gateway then bridges/records that desktop over RDP, so from here the
+      // flow is identical to a Windows RDP session but targeting the sandbox's RDP endpoint.
+      if (account.accountType === PamAccountType.WebApplication) {
+        const webAppDetails = rawConnectionDetails as {
+          baseUrl: string;
+          verifyTls?: boolean;
+          caCertificate?: string;
+          allowedHosts?: string[];
+        };
+        const baseHost = new URL(webAppDetails.baseUrl).hostname;
+        // Default the egress allow-list to just the web app's own host.
+        const allowedHosts =
+          webAppDetails.allowedHosts && webAppDetails.allowedHosts.length > 0 ? webAppDetails.allowedHosts : [baseHost];
+
+        const sandbox = await pamBrowserSandboxService.provisionForSession({
+          sessionId: session.id,
+          projectId,
+          targetUrl: webAppDetails.baseUrl,
+          verifyTls: webAppDetails.verifyTls ?? true,
+          caCertificate: webAppDetails.caCertificate,
+          allowedHosts,
+          ttlMs: sessionDurationMs
+        });
+        sandboxSessionId = session.id;
+        gatewayHost = sandbox.rdp.host;
+        gatewayPort = sandbox.rdp.port;
+      }
+
       const certs = await gatewayV2Service.getPAMConnectionDetails({
         gatewayId: effectiveGatewayId,
         sessionId: session.id,
         accountType: handlerEntry.gatewayAccountType,
-        host: targetHost,
-        port: gatewayTarget.port,
+        host: gatewayHost,
+        port: gatewayPort,
         duration: sessionDurationMs,
         actorMetadata: {
           id: userId,
@@ -516,7 +568,11 @@ export const pamWebAccessServiceFactory = ({
         gateway: certs.gateway
       };
 
-      const isRdp = account.accountType === PamAccountType.Windows || account.accountType === PamAccountType.WindowsAd;
+      // Web Application sessions ride the RDP browser transport (isolated desktop over RDP).
+      const isRdp =
+        account.accountType === PamAccountType.Windows ||
+        account.accountType === PamAccountType.WindowsAd ||
+        account.accountType === PamAccountType.WebApplication;
 
       relayServer = await setupRelayServer({
         protocol: isRdp ? GatewayProxyProtocol.PamRdpBrowser : GatewayProxyProtocol.Pam,
