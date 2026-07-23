@@ -1950,6 +1950,10 @@ export const registerRoutes = async (
     gatewayPoolService
   });
 
+  const pamBrowserSandboxService = pamBrowserSandboxServiceFactory({
+    driver: createBrowserSandboxDriver()
+  });
+
   const pamSessionService = pamSessionServiceFactory({
     pamSessionDAL,
     pamAccountDAL,
@@ -1964,7 +1968,8 @@ export const registerRoutes = async (
     pamSessionExpirationService,
     pamAccessRequestService,
     mfaSessionService,
-    orgDAL
+    orgDAL,
+    pamBrowserSandboxService
   });
 
   const pamSessionChunkService = pamSessionChunkServiceFactory({
@@ -1989,10 +1994,6 @@ export const registerRoutes = async (
     userDAL,
     mfaSessionService,
     orgDAL
-  });
-
-  const pamBrowserSandboxService = pamBrowserSandboxServiceFactory({
-    driver: createBrowserSandboxDriver()
   });
 
   const gitHubAppService = gitHubAppServiceFactory({
